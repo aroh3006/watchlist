@@ -37,6 +37,11 @@ function LoginForm() {
       <p className="eyebrow text-[11px] text-brand-400 mb-2">Sign in</p>
       <h1 className="font-display text-3xl font-semibold mb-1">Welcome back</h1>
       <p className="text-sm text-ink-muted mb-6">Sign in to continue tracking.</p>
+      {params.get("reset") === "1" && (
+        <p role="status" className="text-sm text-ink mb-4">
+          Your password was changed. Sign in with the new one.
+        </p>
+      )}
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label htmlFor="emailOrUsername" className="block text-sm text-ink-muted mb-1">
@@ -64,6 +69,11 @@ function LoginForm() {
             className="w-full rounded-lg bg-bg border border-border px-3 py-2 text-sm focus-ring"
             autoComplete="current-password"
           />
+          <p className="mt-1.5 text-right">
+            <Link href="/forgot-password" className="text-xs text-brand-300 hover:underline focus-ring rounded">
+              Forgot password?
+            </Link>
+          </p>
         </div>
         {error && (
           <p role="alert" className="text-sm text-danger">

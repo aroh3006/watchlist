@@ -43,6 +43,8 @@ model User {
   notifications Notification[]
   importJobs  ImportJob[]
   dailyActivity DailyWatchActivity[]
+  passwordResetTokens PasswordResetToken[]
+  securitySettings    SecuritySettings?
 
   @@index([username])
 }
@@ -595,4 +597,43 @@ model ImportRow {
 
   @@index([importJobId, status])
   @@index([importFileId])
+}
+
+// ---------------------------------------------------------------------------
+// Account security (password reset, session versioning, rate limiting)
+// ---------------------------------------------------------------------------
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// One row per user, created the first time any security feature touches the
+// account. A missing row means sessionVersion 0. Kept off the User table on
+// purpose so the core table never changes.
+model SecuritySettings {
+  userId            String    @id
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionVersion    Int       @default(0)
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model RateLimitCounter {
+  key            String    @id
+  count          Int
+  windowStartsAt DateTime
+  lockedUntil    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  @@index([updatedAt])
 }

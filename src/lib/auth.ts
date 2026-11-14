@@ -1,7 +1,8 @@
 import type { NextAuthOptions } from "next-auth";
+import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { authorizeCredentials } from "@/lib/authorize";
+import { getSessionVersion } from "@/lib/security/sessionVersion";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -16,28 +17,25 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.emailOrUsername || !credentials?.password) return null;
-
-        const user = await prisma.user.findFirst({
-          where: {
-            OR: [
-              { email: credentials.emailOrUsername.toLowerCase() },
-              { username: credentials.emailOrUsername },
-            ],
-          },
-        });
-        if (!user) return null;
-
-        const valid = await bcrypt.compare(credentials.password, user.passwordHash);
-        if (!valid) return null;
-
-        return { id: user.id, email: user.email, name: user.username };
+        return authorizeCredentials(credentials);
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
-      if (user) token.id = user.id;
+      if (user) {
+        token.id = user.id;
+        token.sv = (user as { sv?: number }).sv ?? 0;
+        return token;
+      }
+      if (!token.id) return token;
+
+      // A password reset or change moves the stored version forward. Any token
+      // carrying an older one is dead. Tokens issued before this existed have no
+      // version, which counts as 0, so they keep working until the first bump.
+      const current = await getSessionVersion(token.id as string);
+      const issued = (token.sv as number | undefined) ?? 0;
+      if (issued !== current) return {} as JWT;
       return token;
     },
     async session({ session, token }) {
