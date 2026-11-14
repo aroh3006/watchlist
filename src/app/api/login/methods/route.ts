@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { hasSecondFactor } from "@/lib/security/factors";
+import { passkeysEnabled } from "@/lib/security/passkeyConfig";
+import { hasPasskeys } from "@/lib/security/passkeys";
 import { isTotpEnabled } from "@/lib/security/totp";
 import { checkLoginPassword } from "@/lib/security/loginPassword";
 import { clientIp } from "@/lib/security/rateLimit";
@@ -22,7 +25,8 @@ export async function POST(req: Request) {
 
   const methods: string[] = [];
   if (await isTotpEnabled(result.user.id)) methods.push("totp");
-  if (methods.length === 0) return NextResponse.json({ error: LOGIN_FAILED_MESSAGE }, { status: 401 });
+  if (passkeysEnabled() && (await hasPasskeys(result.user.id))) methods.push("passkey");
+  if (!(await hasSecondFactor(result.user.id))) return NextResponse.json({ error: LOGIN_FAILED_MESSAGE }, { status: 401 });
   methods.push("recovery");
   return NextResponse.json({ methods });
 }

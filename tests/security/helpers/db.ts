@@ -35,7 +35,7 @@ export async function createTestUser(password = "correct horse battery") {
     },
   });
   createdUserIds.push(user.id);
-  for (const scope of ["login:acct", "second:acct", "confirm:acct", "totp-enable"]) {
+  for (const scope of ["login:acct", "second:acct", "confirm:acct", "totp-enable", "passkey-add"]) {
     trackLimiterKey(limiterKey(scope, user.id));
   }
   trackLimiterKey(limiterKey("login:acct", user.username));

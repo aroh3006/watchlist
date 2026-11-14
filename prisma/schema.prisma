@@ -48,6 +48,7 @@ model User {
   totpCredential      TotpCredential?
   recoveryCodes       RecoveryCode[]
   authChallenges      AuthChallenge[]
+  passkeys            PasskeyCredential[]
 
   @@index([username])
 }
@@ -680,4 +681,24 @@ model AuthChallenge {
   @@unique([purpose, value])
   @@index([userId, purpose])
   @@index([expiresAt])
+}
+
+// A passkey (WebAuthn credential) used as a second step after the password.
+// credentialId is the public id the browser sends back. publicKey is the COSE
+// public key. Nothing here is secret. The private key never leaves the device.
+model PasskeyCredential {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String?
+  deviceType   String?
+  backedUp     Boolean   @default(false)
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
 }

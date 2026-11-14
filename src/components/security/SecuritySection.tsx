@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { startRegistration } from "@simplewebauthn/browser";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { StepUpDialog } from "./StepUpDialog";
 
@@ -12,6 +13,8 @@ interface Status {
   recoveryRemaining: number;
   stepUpFresh: boolean;
   totpAvailable: boolean;
+  passkeysAvailable: boolean;
+  passkeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[];
 }
 
 interface ApiResult {
@@ -101,10 +104,13 @@ export function SecuritySection() {
         keepSession={keepSession}
         onCodes={setCodes}
       />
+      {status.passkeysAvailable && <Passkeys status={status} guarded={guarded} keepSession={keepSession} onCodes={setCodes} />}
       {status.twoFactorEnabled && <RecoveryCodes status={status} guarded={guarded} onCodes={setCodes} reload={load} />}
 
       {showStepUp && (
         <StepUpDialog
+          totp={status.totpEnabled}
+          passkeys={status.passkeysAvailable && status.passkeys.length > 0}
           onSuccess={() => {
             setShowStepUp(false);
             stepUpResolver.current?.(true);
@@ -349,5 +355,125 @@ function RecoveryCodes({
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button type="submit" disabled={busy} className={secondaryButton}>Make a new set</button>
     </form>
+  );
+}
+
+
+function Passkeys({
+  status,
+  guarded,
+  keepSession,
+  onCodes,
+}: {
+  status: Status;
+  guarded: Guarded;
+  keepSession: (permit?: string) => Promise<void>;
+  onCodes: (codes: string[]) => void;
+}) {
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const optionsRes = await guarded("/api/security/passkey/register/options");
+      if (!optionsRes) return;
+      if (!optionsRes.ok) {
+        setError(optionsRes.data.error ?? "Something went wrong.");
+        return;
+      }
+      const response = await startRegistration({ optionsJSON: optionsRes.data.options });
+      const res = await guarded("/api/security/passkey/register/verify", { response, name });
+      if (!res) return;
+      if (!res.ok) {
+        setError(res.data.error ?? "That passkey could not be added.");
+        return;
+      }
+      setName("");
+      await keepSession(res.data.permit);
+      if (res.data.recoveryCodes) onCodes(res.data.recoveryCodes);
+    } catch {
+      setError("The passkey was cancelled or this device could not make one.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    if (!removing) return;
+    setBusy(true);
+    setError(null);
+    const res = await guarded("/api/security/factors/remove", { type: "passkey", id: removing, password });
+    setBusy(false);
+    if (!res) return;
+    if (!res.ok) {
+      setError(res.data.error ?? "Something went wrong.");
+      return;
+    }
+    setPassword("");
+    setRemoving(null);
+    await keepSession(res.data.permit);
+  }
+
+  return (
+    <div className="space-y-3 max-w-sm">
+      <h3 className="text-sm font-semibold">
+        Passkeys{" "}
+        <span className={`ml-1 text-xs font-normal ${status.passkeys.length ? "text-brand-400" : "text-ink-faint"}`}>
+          {status.passkeys.length ? `${status.passkeys.length} added` : "None"}
+        </span>
+      </h3>
+      <p className="text-xs text-ink-muted">
+        Use your fingerprint, face or screen lock as a second step after your password. A passkey only works on this site.
+      </p>
+      {status.passkeys.length > 0 && (
+        <ul className="space-y-2">
+          {status.passkeys.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate">{p.name}</span>
+                <span className="block text-xs text-ink-faint">
+                  Added {new Date(p.createdAt).toLocaleDateString()}
+                  {p.lastUsedAt ? `, last used ${new Date(p.lastUsedAt).toLocaleDateString()}` : ""}
+                </span>
+              </span>
+              <button type="button" onClick={() => { setRemoving(p.id); setError(null); }} className="text-xs text-ink-muted hover:text-danger focus-ring rounded">
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {removing && (
+        <form onSubmit={remove} className="space-y-3">
+          <Field id="remove-passkey-password" label="Password, to remove this passkey">
+            <input id="remove-passkey-password" type="password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)}
+              className={inputClass} autoComplete="current-password" />
+          </Field>
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className={secondaryButton}>Remove passkey</button>
+            <button type="button" onClick={() => { setRemoving(null); setPassword(""); }} className={secondaryButton}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {!removing && (
+        <form onSubmit={add} className="space-y-3">
+          <Field id="passkey-name" label="Name for this passkey (optional)">
+            <input id="passkey-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Laptop, phone..."
+              className={inputClass} />
+          </Field>
+          <button type="submit" disabled={busy} className={primaryButton}>
+            {busy ? "Waiting..." : "Add a passkey"}
+          </button>
+        </form>
+      )}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </div>
   );
 }

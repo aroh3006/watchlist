@@ -1,8 +1,14 @@
 import { clear, isLocked, limiterKey, recordFailure, type LockoutRule } from "./rateLimit";
 import { consumeRecoveryCode } from "./recovery";
+import { verifyPasskeyForUser } from "./passkeys";
+import { passkeysEnabled } from "./passkeyConfig";
 import { verifyTotpForUser } from "./totp";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 
-export type SecondStepInput = { method: "totp"; code: string } | { method: "recovery"; code: string };
+export type SecondStepInput =
+  | { method: "totp"; code: string }
+  | { method: "recovery"; code: string }
+  | { method: "passkey"; response: AuthenticationResponseJSON; purpose: "PASSKEY_LOGIN" | "PASSKEY_STEPUP" };
 
 export type SecondStepResult = "ok" | "invalid" | "locked";
 
@@ -33,6 +39,7 @@ export async function verifySecondStep(userId: string, input: SecondStepInput, i
   let ok = false;
   if (input.method === "totp") ok = await verifyTotpForUser(userId, input.code);
   else if (input.method === "recovery") ok = await consumeRecoveryCode(userId, input.code);
+  else if (input.method === "passkey" && passkeysEnabled()) ok = await verifyPasskeyForUser(userId, input.purpose, input.response);
 
   if (ok) {
     await clear(keys.account);

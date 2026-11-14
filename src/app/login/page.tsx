@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
+import { startAuthentication } from "@simplewebauthn/browser";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthHero } from "@/components/AuthHero";
@@ -10,7 +11,7 @@ const FAILED = "Invalid email/username or password.";
 const TOO_MANY = "Too many attempts. Try again in a few minutes.";
 
 type Stage = "password" | "second";
-type Method = "totp" | "recovery";
+type Method = "totp" | "passkey" | "recovery";
 
 function LoginForm() {
   const router = useRouter();
@@ -70,15 +71,7 @@ function LoginForm() {
     setError(FAILED);
   }
 
-  async function onSubmitSecond(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const verifyRes = await fetch("/api/login/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emailOrUsername, password, method, code }),
-    });
+  async function completeWithTicket(verifyRes: Response) {
     if (!verifyRes.ok) {
       setLoading(false);
       setError(verifyRes.status === 429 ? TOO_MANY : FAILED);
@@ -94,6 +87,46 @@ function LoginForm() {
     finish();
   }
 
+  async function onSubmitSecond(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const verifyRes = await fetch("/api/login/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emailOrUsername, password, method, code }),
+    });
+    await completeWithTicket(verifyRes);
+  }
+
+  async function onUsePasskey() {
+    setLoading(true);
+    setError(null);
+    try {
+      const optionsRes = await fetch("/api/login/passkey/options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOrUsername, password }),
+      });
+      if (!optionsRes.ok) {
+        setLoading(false);
+        setError(optionsRes.status === 429 ? TOO_MANY : FAILED);
+        return;
+      }
+      const { options } = await optionsRes.json();
+      const response = await startAuthentication({ optionsJSON: options });
+      const verifyRes = await fetch("/api/login/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOrUsername, password, method: "passkey", response }),
+      });
+      await completeWithTicket(verifyRes);
+    } catch {
+      setLoading(false);
+      setError("The passkey was cancelled or did not work. Try again or use another method.");
+    }
+  }
+
   function backToPassword() {
     setStage("password");
     setCode("");
@@ -106,11 +139,12 @@ function LoginForm() {
         <p className="eyebrow text-[11px] text-brand-400 mb-2">Second step</p>
         <h1 className="font-display text-3xl font-semibold mb-1">Confirm it is you</h1>
         <p className="text-sm text-ink-muted mb-6">
-          {method === "totp"
-            ? "Enter the 6 digit code from your authenticator app."
-            : "Enter one of your recovery codes. Each one works once."}
+          {method === "totp" && "Enter the 6 digit code from your authenticator app."}
+          {method === "passkey" && "Use a passkey on this device or your phone."}
+          {method === "recovery" && "Enter one of your recovery codes. Each one works once."}
         </p>
         <form onSubmit={onSubmitSecond} className="space-y-4">
+          {method !== "passkey" && (
           <div>
             <label htmlFor="code" className="block text-sm text-ink-muted mb-1">
               {method === "totp" ? "Authenticator code" : "Recovery code"}
@@ -127,32 +161,40 @@ function LoginForm() {
               className="w-full rounded-lg bg-bg border border-border px-3 py-2 text-sm tracking-widest focus-ring"
             />
           </div>
+          )}
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-medium py-2 text-sm transition-colors focus-ring"
-          >
-            {loading ? "Checking..." : "Continue"}
-          </button>
+          {method === "passkey" ? (
+            <button
+              type="button"
+              onClick={onUsePasskey}
+              disabled={loading}
+              className="w-full rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-medium py-2 text-sm transition-colors focus-ring"
+            >
+              {loading ? "Waiting for your passkey..." : "Use passkey"}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-medium py-2 text-sm transition-colors focus-ring"
+            >
+              {loading ? "Checking..." : "Continue"}
+            </button>
+          )}
         </form>
         <div className="mt-4 flex flex-col items-center gap-1.5 text-sm">
-          {methods.includes("recovery") && method === "totp" && (
-            <button type="button" onClick={() => { setMethod("recovery"); setCode(""); setError(null); }}
-              className="text-brand-300 hover:underline focus-ring rounded">
-              Use a recovery code instead
-            </button>
-          )}
-          {method === "recovery" && methods.includes("totp") && (
-            <button type="button" onClick={() => { setMethod("totp"); setCode(""); setError(null); }}
-              className="text-brand-300 hover:underline focus-ring rounded">
-              Use the authenticator app instead
-            </button>
-          )}
+          {methods
+            .filter((m) => m !== method)
+            .map((m) => (
+              <button key={m} type="button" onClick={() => { setMethod(m); setCode(""); setError(null); }}
+                className="text-brand-300 hover:underline focus-ring rounded">
+                {m === "totp" ? "Use the authenticator app instead" : m === "passkey" ? "Use a passkey instead" : "Use a recovery code instead"}
+              </button>
+            ))}
           <button type="button" onClick={backToPassword} className="text-ink-muted hover:text-ink focus-ring rounded">
             Back
           </button>

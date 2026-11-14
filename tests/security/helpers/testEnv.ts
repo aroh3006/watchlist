@@ -32,5 +32,9 @@ if (testUrl) {
 process.env.NEXTAUTH_URL ??= "http://localhost:3000";
 process.env.NEXTAUTH_SECRET ??= "test-secret-for-vitest-only";
 delete process.env.EMAIL_PROVIDER;
+// Passkey tests run against localhost, whatever the real .env says.
+process.env.PASSKEYS_ENABLED = "true";
+process.env.WEBAUTHN_RP_ID = "localhost";
+process.env.WEBAUTHN_ORIGIN = "http://localhost:3000";
 // A throwaway key for tests. The real one never has to be present here.
 process.env.SECURITY_ENCRYPTION_KEY = randomBytes(32).toString("base64");
