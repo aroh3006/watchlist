@@ -12,7 +12,7 @@ import { sha256Hex } from "@/lib/security/tokens";
 import { POST as forgotPost } from "@/app/api/password/forgot/route";
 import { POST as resetPost } from "@/app/api/password/reset/route";
 import { POST as registerPost } from "@/app/api/register/route";
-import { cleanupTestRows, createTestUser, trackLimiterKey, uniqueTag } from "./helpers/db";
+import { cleanupTestRows, createTestUser, freshIp, trackLimiterKey, uniqueTag } from "./helpers/db";
 
 const NEW_PASSWORD = "a brand new passphrase";
 
@@ -90,7 +90,7 @@ describe.skipIf(!TEST_DB_AVAILABLE)("forgot and reset password (database)", () =
   it("the new password works, the old one does not, and old sessions die", async () => {
     const { user, password: oldPassword } = await createTestUser();
 
-    const before = await authorizeCredentials({ emailOrUsername: user.email, password: oldPassword });
+    const before = await authorizeCredentials({ emailOrUsername: user.email, password: oldPassword }, { ip: freshIp() });
     expect(before?.id).toBe(user.id);
 
     const jwt = authOptions.callbacks!.jwt!;
@@ -102,8 +102,8 @@ describe.skipIf(!TEST_DB_AVAILABLE)("forgot and reset password (database)", () =
     const raw = await issueResetToken(user.id);
     expect(await resetPasswordWithToken(raw, NEW_PASSWORD)).toEqual({ email: user.email });
 
-    expect(await authorizeCredentials({ emailOrUsername: user.email, password: oldPassword })).toBeNull();
-    const after = await authorizeCredentials({ emailOrUsername: user.email, password: NEW_PASSWORD });
+    expect(await authorizeCredentials({ emailOrUsername: user.email, password: oldPassword }, { ip: freshIp() })).toBeNull();
+    const after = await authorizeCredentials({ emailOrUsername: user.email, password: NEW_PASSWORD }, { ip: freshIp() });
     expect(after?.id).toBe(user.id);
     expect(await getSessionVersion(user.id)).toBe(1);
 
@@ -208,7 +208,7 @@ describe.skipIf(!TEST_DB_AVAILABLE)("forgot and reset password (database)", () =
     const longPassword = "L".repeat(100);
     const { user } = await createTestUser();
     await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(longPassword, 4) } });
-    const result = await authorizeCredentials({ emailOrUsername: user.username, password: longPassword });
+    const result = await authorizeCredentials({ emailOrUsername: user.username, password: longPassword }, { ip: freshIp() });
     expect(result?.id).toBe(user.id);
   });
 });

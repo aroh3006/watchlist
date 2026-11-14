@@ -6,30 +6,159 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthHero } from "@/components/AuthHero";
 
+const FAILED = "Invalid email/username or password.";
+const TOO_MANY = "Too many attempts. Try again in a few minutes.";
+
+type Stage = "password" | "second";
+type Method = "totp" | "recovery";
+
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const [emailOrUsername, setEmailOrUsername] = useState("");
+  // The password only ever lives here in component state. It is never put in a
+  // URL, in storage or in a log. The second step needs it again because the
+  // server re-checks it on every call instead of keeping a half signed-in state.
   const [password, setPassword] = useState("");
+  const [stage, setStage] = useState<Stage>("password");
+  const [methods, setMethods] = useState<Method[]>([]);
+  const [method, setMethod] = useState<Method>("totp");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
+  function finish() {
+    setPassword("");
+    router.push(params.get("callbackUrl") ?? "/");
+    router.refresh();
+  }
+
+  async function onSubmitPassword(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const res = await signIn("credentials", {
-      emailOrUsername,
-      password,
-      redirect: false,
-    });
-    setLoading(false);
-    if (res?.error) {
-      setError("Invalid email/username or password.");
+    const res = await signIn("credentials", { emailOrUsername, password, redirect: false });
+    if (!res?.error) {
+      setLoading(false);
+      finish();
       return;
     }
-    router.push(params.get("callbackUrl") ?? "/");
-    router.refresh();
+    if (res.error === "RATE_LIMITED") {
+      setLoading(false);
+      setError(TOO_MANY);
+      return;
+    }
+    if (res.error === "SECOND_STEP_REQUIRED") {
+      const methodsRes = await fetch("/api/login/methods", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOrUsername, password }),
+      });
+      setLoading(false);
+      if (!methodsRes.ok) {
+        setError(methodsRes.status === 429 ? TOO_MANY : FAILED);
+        return;
+      }
+      const data = (await methodsRes.json()) as { methods: Method[] };
+      setMethods(data.methods);
+      setMethod(data.methods[0]);
+      setCode("");
+      setStage("second");
+      return;
+    }
+    setLoading(false);
+    setError(FAILED);
+  }
+
+  async function onSubmitSecond(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const verifyRes = await fetch("/api/login/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emailOrUsername, password, method, code }),
+    });
+    if (!verifyRes.ok) {
+      setLoading(false);
+      setError(verifyRes.status === 429 ? TOO_MANY : FAILED);
+      return;
+    }
+    const { ticket } = (await verifyRes.json()) as { ticket: string };
+    const res = await signIn("credentials", { emailOrUsername, password, ticket, redirect: false });
+    setLoading(false);
+    if (res?.error) {
+      setError(res.error === "RATE_LIMITED" ? TOO_MANY : FAILED);
+      return;
+    }
+    finish();
+  }
+
+  function backToPassword() {
+    setStage("password");
+    setCode("");
+    setError(null);
+  }
+
+  if (stage === "second") {
+    return (
+      <AuthHero windowTitle="Watchlist">
+        <p className="eyebrow text-[11px] text-brand-400 mb-2">Second step</p>
+        <h1 className="font-display text-3xl font-semibold mb-1">Confirm it is you</h1>
+        <p className="text-sm text-ink-muted mb-6">
+          {method === "totp"
+            ? "Enter the 6 digit code from your authenticator app."
+            : "Enter one of your recovery codes. Each one works once."}
+        </p>
+        <form onSubmit={onSubmitSecond} className="space-y-4">
+          <div>
+            <label htmlFor="code" className="block text-sm text-ink-muted mb-1">
+              {method === "totp" ? "Authenticator code" : "Recovery code"}
+            </label>
+            <input
+              id="code"
+              required
+              autoFocus
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              inputMode={method === "totp" ? "numeric" : "text"}
+              autoComplete="one-time-code"
+              maxLength={method === "totp" ? 7 : 24}
+              className="w-full rounded-lg bg-bg border border-border px-3 py-2 text-sm tracking-widest focus-ring"
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-medium py-2 text-sm transition-colors focus-ring"
+          >
+            {loading ? "Checking..." : "Continue"}
+          </button>
+        </form>
+        <div className="mt-4 flex flex-col items-center gap-1.5 text-sm">
+          {methods.includes("recovery") && method === "totp" && (
+            <button type="button" onClick={() => { setMethod("recovery"); setCode(""); setError(null); }}
+              className="text-brand-300 hover:underline focus-ring rounded">
+              Use a recovery code instead
+            </button>
+          )}
+          {method === "recovery" && methods.includes("totp") && (
+            <button type="button" onClick={() => { setMethod("totp"); setCode(""); setError(null); }}
+              className="text-brand-300 hover:underline focus-ring rounded">
+              Use the authenticator app instead
+            </button>
+          )}
+          <button type="button" onClick={backToPassword} className="text-ink-muted hover:text-ink focus-ring rounded">
+            Back
+          </button>
+        </div>
+      </AuthHero>
+    );
   }
 
   return (
@@ -42,7 +171,7 @@ function LoginForm() {
           Your password was changed. Sign in with the new one.
         </p>
       )}
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmitPassword} className="space-y-4">
         <div>
           <label htmlFor="emailOrUsername" className="block text-sm text-ink-muted mb-1">
             Email or username

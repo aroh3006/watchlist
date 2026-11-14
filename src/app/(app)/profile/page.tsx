@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { PosterRow, PosterCard } from "@/components/PosterCard";
 import { EmptyState } from "@/components/Section";
+import { SecuritySection } from "@/components/security/SecuritySection";
 
 function formatMinutes(min: number): string {
   const h = Math.floor(min / 60);
@@ -103,6 +104,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ra
       {favShows.length === 0 && favMovies.length === 0 && (
         <EmptyState title="Nothing here yet" body="Watch something and mark favorites to fill out your profile." />
       )}
+
+      <section id="security" className="mt-10 rounded-xl2 border border-border bg-bg-raised p-4 md:p-6">
+        <h2 className="font-semibold mb-4">Security</h2>
+        <SecuritySection />
+      </section>
 
       <p className="text-xs text-ink-faint mt-4">
         {lists} custom list{lists !== 1 ? "s" : ""} · <a href="/lists" className="underline focus-ring rounded">Manage lists</a> ·{" "}

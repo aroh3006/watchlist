@@ -45,6 +45,9 @@ model User {
   dailyActivity DailyWatchActivity[]
   passwordResetTokens PasswordResetToken[]
   securitySettings    SecuritySettings?
+  totpCredential      TotpCredential?
+  recoveryCodes       RecoveryCode[]
+  authChallenges      AuthChallenge[]
 
   @@index([username])
 }
@@ -636,4 +639,45 @@ model RateLimitCounter {
   updatedAt      DateTime  @updatedAt
 
   @@index([updatedAt])
+}
+
+// Authenticator app (TOTP). enabledAt stays null while setup is pending, so a
+// wrong or missing first code never turns it on. The secret is AES-256-GCM
+// encrypted with the user id as additional data.
+model TotpCredential {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretEnc    String
+  enabledAt    DateTime?
+  lastUsedStep Int?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
+}
+
+// Short-lived single-use values: WebAuthn challenges plus hashed secrets for
+// the login ticket, step-up grant and session rotation permit.
+model AuthChallenge {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String
+  value     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([purpose, value])
+  @@index([userId, purpose])
+  @@index([expiresAt])
 }

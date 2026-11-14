@@ -22,3 +22,17 @@ export const passwordSchema = z
 export function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_COST);
 }
+
+let dummyHash: string | null = null;
+
+/**
+ * Compares against a real hash when there is one. For an unknown user it
+ * spends the same bcrypt time against a throwaway hash, so how long a login
+ * takes does not reveal whether the account exists.
+ */
+export async function verifyPasswordOrDummy(password: string, hash: string | null): Promise<boolean> {
+  if (hash) return bcrypt.compare(password, hash);
+  dummyHash ??= await bcrypt.hash("dummy-password-for-timing", BCRYPT_COST);
+  await bcrypt.compare(password, dummyHash);
+  return false;
+}

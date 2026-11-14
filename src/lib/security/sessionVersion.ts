@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 
-type Db = Pick<typeof prisma, "securitySettings">;
+type Db = Pick<typeof prisma, "securitySettings" | "authChallenge">;
 
 /** A missing row means version 0, so accounts that never opted into anything keep their sessions. */
 export async function getSessionVersion(userId: string): Promise<number> {
@@ -24,5 +24,7 @@ export async function bumpSessionVersion(
     },
     select: { sessionVersion: true },
   });
+  // Login tickets and step-up grants issued under the old state are no longer valid.
+  await db.authChallenge.deleteMany({ where: { userId, purpose: { in: ["LOGIN_TICKET", "STEP_UP"] } } });
   return row.sessionVersion;
 }

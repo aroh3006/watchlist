@@ -69,6 +69,22 @@ export async function clear(key: string): Promise<void> {
   await prisma.rateLimitCounter.deleteMany({ where: { key } });
 }
 
+export interface LockoutRule {
+  limit: number;
+  windowSec: number;
+  lockSec: number;
+}
+
+export async function isLocked(key: string, windowSec: number): Promise<boolean> {
+  return (await peek(key, windowSec)).locked;
+}
+
+/** Counts a failure and locks the key once it reaches the limit. */
+export async function recordFailure(key: string, rule: LockoutRule): Promise<void> {
+  const { count } = await hit(key, rule.windowSec);
+  if (count >= rule.limit) await lock(key, rule.lockSec);
+}
+
 /** Counts a request and says whether it is over a plain limit (no lockout). */
 export async function overLimit(key: string, limit: number, windowSec: number): Promise<boolean> {
   const { count } = await hit(key, windowSec);

@@ -1,6 +1,7 @@
 // Import this FIRST in every security test file. It points Prisma at
 // TEST_DATABASE_URL (a Neon branch) before anything loads @/lib/prisma, and it
 // refuses to run if that URL is the production database.
+import { randomBytes } from "crypto";
 import fs from "fs";
 import path from "path";
 
@@ -31,3 +32,5 @@ if (testUrl) {
 process.env.NEXTAUTH_URL ??= "http://localhost:3000";
 process.env.NEXTAUTH_SECRET ??= "test-secret-for-vitest-only";
 delete process.env.EMAIL_PROVIDER;
+// A throwaway key for tests. The real one never has to be present here.
+process.env.SECURITY_ENCRYPTION_KEY = randomBytes(32).toString("base64");
