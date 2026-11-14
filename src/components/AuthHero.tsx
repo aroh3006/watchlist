@@ -1,16 +1,10 @@
 "use client";
 
-import { TvIcon, FilmIcon } from "./icons";
 import { Logo } from "./Logo";
-
-const SIDE_ITEMS = [
-  { label: "Shows", icon: TvIcon },
-  { label: "Movies", icon: FilmIcon },
-];
 
 function StatusBar({ windowTitle }: { windowTitle: string }) {
   return (
-    <div className="flex items-center justify-between px-4 py-2 border-b-2 border-ink bg-bg-raised font-mono text-[11px] sm:text-xs text-ink">
+    <div className="shrink-0 flex items-center justify-between px-4 py-2 border-b-2 border-ink bg-bg-raised font-mono text-[11px] sm:text-xs text-ink">
       <div className="flex items-center gap-3">
         <Logo className="w-4 h-4" />
         <span className="hidden sm:inline text-ink-muted">Shows &nbsp; Movies</span>
@@ -42,6 +36,13 @@ function Wave() {
   );
 }
 
+/**
+ * The page is exactly one dynamic viewport tall. The top bar takes what it
+ * needs and the content area gets the rest. The card sits in that area and
+ * only the area scrolls, and only when the card is taller than the space
+ * (a very short screen, zoom above 100%, or a tall second step screen). The
+ * auto margins centre the card without ever clipping its top or bottom.
+ */
 export function AuthHero({
   windowTitle,
   children,
@@ -50,43 +51,31 @@ export function AuthHero({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-bg relative overflow-hidden flex flex-col">
+    <div className="h-screen supports-[height:100dvh]:h-dvh bg-bg relative overflow-hidden flex flex-col">
       <StatusBar windowTitle={windowTitle} />
-      <div className="relative flex-1">
+      <div className="relative flex-1 min-h-0">
         <Wave />
 
-        {/* right-edge shortcuts */}
-        <div className="hidden md:flex flex-col items-center gap-6 absolute right-8 top-24">
-          {SIDE_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.label} className="flex flex-col items-center gap-1 text-ink">
-                <div className="w-11 h-11 rounded-xl border-2 border-ink bg-bg-raised flex items-center justify-center shadow-card">
-                  <Icon width={18} height={18} />
-                </div>
-                <span className="font-mono text-[10px] text-ink-muted">{item.label}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* mascot */}
+        {/* mascot, shrinks with the available height */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/raccoon-hero.png"
           alt=""
           aria-hidden="true"
-          className="hidden md:block absolute left-4 lg:left-12 bottom-0 w-80 lg:w-[26rem] opacity-90 pointer-events-none select-none"
+          className="hidden md:block absolute left-4 lg:left-12 bottom-0 w-80 lg:w-[26rem] max-h-[72%] object-contain object-left-bottom opacity-90 pointer-events-none select-none"
         />
 
         {/* window */}
-        <div className="relative flex items-center justify-center md:justify-end px-4 py-14 sm:py-20 min-h-full">
-          <div className="w-full max-w-sm md:mr-[18%] border-2 border-ink rounded-2xl bg-bg-raised shadow-card overflow-hidden">
-            <div className="flex items-center gap-1.5 px-4 py-2.5 border-b-2 border-ink bg-bg-overlay">
+        <div className="relative h-full overflow-y-auto flex px-4 py-4 [@media(max-height:640px)]:py-2">
+          <div className="w-full max-w-sm my-auto mx-auto md:mx-0 md:ml-auto md:mr-[18%] border-2 border-ink rounded-2xl bg-bg-raised shadow-card overflow-hidden shrink-0">
+            <div className="flex items-center gap-1.5 px-4 py-2 border-b-2 border-ink bg-bg-overlay">
               <span className="w-2.5 h-2.5 rounded-full border border-ink" />
               <span className="w-2.5 h-2.5 rounded-full border border-ink" />
             </div>
-            <div className="p-7">{children}</div>
+            {/* Under 640px tall the spacing tightens a little so the taller pages (register) still fit. */}
+            <div className="p-6 [@media(max-height:760px)]:p-5 [@media(max-height:640px)]:p-4 [@media(max-height:640px)]:[&_h1]:text-2xl [@media(max-height:640px)]:[&_p.mb-6]:!mb-3 [@media(max-height:640px)]:[&_form>*+*]:!mt-3">
+              {children}
+            </div>
           </div>
         </div>
       </div>
