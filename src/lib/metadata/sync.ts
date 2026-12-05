@@ -261,12 +261,31 @@ const ENDED_STATUSES = new Set(["ENDED", "CANCELLED"]);
  * a show's detail page on every load; it is a cheap no-op unless the show
  * actually looks stale, so it is safe to call unconditionally.
  */
+/**
+ * True when a show's stored data looks behind its provider: an aired episode
+ * still has a placeholder title, or a season exists with no episodes at all.
+ * The second case is a season TMDB listed before it had episode data. The
+ * first case can never fire for it because there is no episode row to check.
+ */
+export function looksStale(
+  episodes: { title: string; airDate: Date | null }[],
+  seasons: { episodeCount: number }[],
+  now: number
+): boolean {
+  const hasStalePlaceholder = episodes.some(
+    (ep) => ep.airDate !== null && ep.airDate.getTime() <= now && PLACEHOLDER_TITLE.test(ep.title)
+  );
+  const hasEmptySeason = seasons.some((s) => s.episodeCount === 0);
+  return hasStalePlaceholder || hasEmptySeason;
+}
+
 export async function refreshShowIfStale(showId: string): Promise<boolean> {
   const show = await prisma.show.findUnique({
     where: { id: showId },
     select: {
       status: true,
       episodes: { select: { title: true, airDate: true } },
+      seasons: { select: { _count: { select: { episodes: true } } } },
       externalIds: { where: { provider: "tmdb", entityType: "SHOW" } },
     },
   });
@@ -276,10 +295,7 @@ export async function refreshShowIfStale(showId: string): Promise<boolean> {
   if (!tmdbId) return false;
 
   const now = Date.now();
-  const hasStalePlaceholder = show.episodes.some(
-    (ep) => ep.airDate !== null && ep.airDate.getTime() <= now && PLACEHOLDER_TITLE.test(ep.title)
-  );
-  if (!hasStalePlaceholder) return false;
+  if (!looksStale(show.episodes, show.seasons.map((s) => ({ episodeCount: s._count.episodes })), now)) return false;
 
   if (tmdbId.lastSyncedAt && now - tmdbId.lastSyncedAt.getTime() < REFRESH_COOLDOWN_MS) return false;
 
