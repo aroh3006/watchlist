@@ -55,17 +55,20 @@ export default function AppShell({ children, username }: { children: ReactNode; 
 
   return (
     <div className="h-screen flex bg-bg text-ink overflow-hidden">
-      <aside className="hidden md:flex md:flex-col w-72 shrink-0 h-screen overflow-y-auto border-r border-border bg-bg-raised px-5 py-7">
-        <Link href="/" className="flex items-center gap-2.5 px-1 mb-10 focus-ring rounded">
+      {/* Fixed rail, 12.75rem. The root font size is 118%, so that is about
+          240px. The logo and footer stay put. Only the nav list scrolls, and
+          only when the window is too short to fit every item. */}
+      <aside className="hidden md:flex md:flex-col w-[12.75rem] shrink-0 h-screen border-r border-border bg-bg-raised px-3 py-5">
+        <Link href="/" className="shrink-0 flex items-center gap-2.5 px-2 mb-5 focus-ring rounded">
           {/* Hardcoded rather than theme tokens on purpose, the mark keeps its
               one look in both themes instead of picking up dark mode's
               colors. */}
-          <span className="w-9 h-9 rounded-lg bg-[#ece4d1] border border-[#e6dfc9] flex items-center justify-center">
-            <Logo className="w-7 h-7" />
+          <span className="w-8 h-8 rounded-lg bg-[#ece4d1] border border-[#e6dfc9] flex items-center justify-center">
+            <Logo className="w-6 h-6" />
           </span>
-          <span className="font-display font-semibold text-xl tracking-tight">Watchlist</span>
+          <span className="font-display font-semibold text-lg tracking-tight">Watchlist</span>
         </Link>
-        <nav className="flex flex-col gap-2" aria-label="Primary">
+        <nav className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             const Icon = item.icon;
@@ -74,19 +77,23 @@ export default function AppShell({ children, username }: { children: ReactNode; 
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3.5 px-3.5 py-3 rounded-lg text-base font-medium transition-colors focus-ring ${
+                className={`shrink-0 flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-ring ${
                   active ? "bg-brand-100 text-brand-600" : "text-ink-muted hover:text-ink hover:bg-bg-overlay"
                 }`}
               >
-                <Icon width={22} height={22} />
+                <Icon width={20} height={20} />
                 {item.label}
               </Link>
             );
           })}
         </nav>
-        <div className="mt-auto pt-5 border-t border-border-subtle flex items-center justify-between gap-2">
-          <span className="text-sm text-ink-muted truncate">@{username}</span>
-          <div className="flex items-center gap-1 shrink-0">
+        {/* Two rows. At this width the name, toggle and Sign out do not all
+            fit on one line, and a long username would have no room left. */}
+        <div className="shrink-0 mt-3 pt-3 px-1 border-t border-border-subtle">
+          <p className="min-w-0 text-sm text-ink-muted truncate" title={`@${username}`}>
+            @{username}
+          </p>
+          <div className="mt-1 flex items-center justify-between gap-1">
             <ThemeToggle />
             <button
               onClick={() => signOut({ callbackUrl: "/login" })}
