@@ -62,7 +62,15 @@ export const UserIcon = (p: IconProps) =>
     </>,
     p
   );
-export const CheckCircleIcon = (p: IconProps) =>
+export const ShieldIcon = (p: IconProps) =>
+  base(
+    <>
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.1 7.5 9.5 4.4-1.4 7.5-4.9 7.5-9.5V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </>,
+    p
+  );
+export const CheckCircleIcon =(p: IconProps) =>
   base(
     <>
       <circle cx="12" cy="12" r="9" />

@@ -13,6 +13,7 @@ import {
   ListIcon,
   BarChartIcon,
   UserIcon,
+  ShieldIcon,
 } from "./icons";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -27,8 +28,11 @@ const NAV_ITEMS = [
   { href: "/lists", label: "Lists", icon: ListIcon },
   { href: "/stats", label: "Statistics", icon: BarChartIcon },
   { href: "/profile", label: "Profile", icon: UserIcon },
+  { href: "/security", label: "Security", icon: ShieldIcon },
 ];
 
+// Security is left out of the bottom bar on purpose. Five tabs already fill
+// a 375px screen, so it is reached from the Profile page instead.
 const MOBILE_ITEMS = [
   NAV_ITEMS[0],
   NAV_ITEMS[1],
@@ -103,7 +107,11 @@ export default function AppShell({ children, username }: { children: ReactNode; 
         aria-label="Primary"
       >
         {MOBILE_ITEMS.map((item) => {
-          const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
+          // Security has no tab of its own on mobile, so Profile stays lit on it.
+          const active =
+            pathname === item.href ||
+            (item.href !== "/" && pathname.startsWith(item.href)) ||
+            (item.href === "/profile" && pathname.startsWith("/security"));
           const Icon = item.icon;
           return (
             <Link

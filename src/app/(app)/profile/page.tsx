@@ -8,7 +8,11 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { PosterRow, PosterCard } from "@/components/PosterCard";
 import { EmptyState } from "@/components/Section";
-import { SecuritySection } from "@/components/security/SecuritySection";
+import Link from "next/link";
+import { isTotpEnabled } from "@/lib/security/totp";
+import { countPasskeys } from "@/lib/security/passkeys";
+import { recoveryRemaining } from "@/lib/security/recovery";
+import { securitySummary } from "@/lib/security/summary";
 
 function formatMinutes(min: number): string {
   const h = Math.floor(min / 60);
@@ -34,6 +38,13 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ra
   ]);
 
   const dbUser = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+
+  const [totp, passkeys, recovery] = await Promise.all([
+    isTotpEnabled(user.id),
+    countPasskeys(user.id),
+    recoveryRemaining(user.id),
+  ]);
+  const securityLine = securitySummary({ totp, passkeys, recoveryRemaining: recovery });
 
   return (
     <div className="py-6 md:py-8 px-4 md:px-8 max-w-5xl mx-auto">
@@ -105,9 +116,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ra
         <EmptyState title="Nothing here yet" body="Watch something and mark favorites to fill out your profile." />
       )}
 
-      <section id="security" className="mt-10 rounded-xl2 border border-border bg-bg-raised p-4 md:p-6">
-        <h2 className="font-semibold mb-4">Security</h2>
-        <SecuritySection />
+      <section
+        id="security"
+        className="mt-10 rounded-xl2 border border-border bg-bg-raised px-4 py-3 md:px-6 flex items-center justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <h2 className="font-semibold text-sm">Security</h2>
+          <p className="text-xs text-ink-muted mt-0.5" data-testid="security-summary">{securityLine}</p>
+        </div>
+        <Link href="/security" className="shrink-0 text-sm text-brand-500 hover:underline focus-ring rounded">
+          Manage
+        </Link>
       </section>
 
       <p className="text-xs text-ink-faint mt-4">
