@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getMetadataProvider } from "./index";
+import type { MetaEpisode } from "./types";
 
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -17,6 +18,22 @@ async function ensurePerson(name: string, imageUrl?: string) {
     update: imageUrl ? { imageUrl } : {},
     create: { name, slug, imageUrl },
   });
+}
+
+/**
+ * Fields written to an existing episode row on refresh. The still image is
+ * only included when the provider returned one, so a refresh that finds no
+ * image can never blank out an image that is already stored.
+ */
+export function episodeRefreshData(ep: MetaEpisode) {
+  return {
+    title: ep.title,
+    overview: ep.overview,
+    runtime: ep.runtime,
+    airDate: ep.airDate ? new Date(ep.airDate) : null,
+    voteAverage: ep.voteAverage,
+    ...(ep.imageUrl ? { imageUrl: ep.imageUrl } : {}),
+  };
 }
 
 /**
@@ -62,14 +79,7 @@ export async function ensureShowSynced(
       for (const ep of season.episodes) {
         await prisma.episode.upsert({
           where: { seasonId_episodeNumber: { seasonId: seasonRow.id, episodeNumber: ep.episodeNumber } },
-          update: {
-            title: ep.title,
-            overview: ep.overview,
-            runtime: ep.runtime,
-            airDate: ep.airDate ? new Date(ep.airDate) : null,
-            imageUrl: ep.imageUrl,
-            voteAverage: ep.voteAverage,
-          },
+          update: episodeRefreshData(ep),
           create: {
             seasonId: seasonRow.id,
             showId: existing.showId,
@@ -254,37 +264,55 @@ const REFRESH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const PLACEHOLDER_TITLE = /^Episode \d+$/;
 const ENDED_STATUSES = new Set(["ENDED", "CANCELLED"]);
 
+// How long after an episode airs the provider is given to publish its still.
+// A sync that ran inside this window may have missed the image, so an aired
+// episode without one keeps the show eligible for a refresh until a sync has
+// run after the window. That caps the retries for an image the provider never
+// gets, instead of refreshing on every cooldown forever.
+const STILL_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
- * Refresh-on-view for episode titles: TMDB fills in real episode titles
- * progressively as episodes approach or pass their air date, but the
- * initial add only ever pulls whatever TMDB has at that moment. Called from
- * a show's detail page on every load; it is a cheap no-op unless the show
- * actually looks stale, so it is safe to call unconditionally.
- */
-/**
- * True when a show's stored data looks behind its provider: an aired episode
- * still has a placeholder title, or a season exists with no episodes at all.
- * The second case is a season TMDB listed before it had episode data. The
- * first case can never fire for it because there is no episode row to check.
+ * True when a show's stored data looks behind its provider:
+ * - an aired episode still has a placeholder title,
+ * - a season exists with no episodes at all (a season TMDB listed before it
+ *   had episode data, which the placeholder check cannot see because there is
+ *   no episode row to inspect), or
+ * - an aired episode has no still image and the last sync ran before the
+ *   grace period after its air date ended (or there has been no sync).
  */
 export function looksStale(
-  episodes: { title: string; airDate: Date | null }[],
+  episodes: { title: string; airDate: Date | null; imageUrl: string | null }[],
   seasons: { episodeCount: number }[],
-  now: number
+  now: number,
+  lastSyncedAt: Date | null = null
 ): boolean {
   const hasStalePlaceholder = episodes.some(
     (ep) => ep.airDate !== null && ep.airDate.getTime() <= now && PLACEHOLDER_TITLE.test(ep.title)
   );
   const hasEmptySeason = seasons.some((s) => s.episodeCount === 0);
-  return hasStalePlaceholder || hasEmptySeason;
+  const hasMissingStill = episodes.some(
+    (ep) =>
+      !ep.imageUrl &&
+      ep.airDate !== null &&
+      ep.airDate.getTime() <= now &&
+      (lastSyncedAt === null || lastSyncedAt.getTime() < ep.airDate.getTime() + STILL_GRACE_MS)
+  );
+  return hasStalePlaceholder || hasEmptySeason || hasMissingStill;
 }
 
+/**
+ * Refresh-on-view for episode data: TMDB fills in real episode titles and
+ * still images progressively as episodes approach or pass their air date,
+ * but the initial add only ever pulls whatever TMDB has at that moment.
+ * Called from a show's detail page on every load; it is a cheap no-op unless
+ * the show actually looks stale, so it is safe to call unconditionally.
+ */
 export async function refreshShowIfStale(showId: string): Promise<boolean> {
   const show = await prisma.show.findUnique({
     where: { id: showId },
     select: {
       status: true,
-      episodes: { select: { title: true, airDate: true } },
+      episodes: { select: { title: true, airDate: true, imageUrl: true } },
       seasons: { select: { _count: { select: { episodes: true } } } },
       externalIds: { where: { provider: "tmdb", entityType: "SHOW" } },
     },
@@ -295,11 +323,12 @@ export async function refreshShowIfStale(showId: string): Promise<boolean> {
   if (!tmdbId) return false;
 
   const now = Date.now();
-  if (!looksStale(show.episodes, show.seasons.map((s) => ({ episodeCount: s._count.episodes })), now)) return false;
+  const seasonCounts = show.seasons.map((s) => ({ episodeCount: s._count.episodes }));
+  if (!looksStale(show.episodes, seasonCounts, now, tmdbId.lastSyncedAt)) return false;
 
   if (tmdbId.lastSyncedAt && now - tmdbId.lastSyncedAt.getTime() < REFRESH_COOLDOWN_MS) return false;
 
-  console.log(`[metadata] refreshing stale episode titles for show ${showId} from tmdb`);
+  console.log(`[metadata] refreshing stale episode data for show ${showId} from tmdb`);
   await ensureShowSynced("tmdb", tmdbId.externalId, { forceRefresh: true });
   return true;
 }

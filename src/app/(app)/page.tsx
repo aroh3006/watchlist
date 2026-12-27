@@ -6,6 +6,7 @@ import { Section, EmptyState } from "@/components/Section";
 import { PosterCard, PosterRow } from "@/components/PosterCard";
 import { NextEpisodeCard, type NextEpisodeCardData } from "@/components/NextEpisodeCard";
 import { formatDate } from "@/lib/time";
+import { firstImage } from "@/lib/images";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function HomePage() {
         episodeNumber: progress.nextEpisode.episodeNumber,
         episodeTitle: progress.nextEpisode.title,
         imageUrl: progress.nextEpisode.imageUrl,
+        fallbackImageUrl: firstImage(us.show.backdropUrl, us.show.posterUrl),
         runtime: progress.nextEpisode.runtime,
         watched: progress.watchedEpisodes,
         total: progress.totalEpisodes,

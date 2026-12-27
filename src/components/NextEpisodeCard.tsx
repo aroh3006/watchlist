@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { CheckCircleIcon } from "./icons";
 import { SafeImage } from "./SafeImage";
+import { firstImage } from "@/lib/images";
 
 export interface NextEpisodeCardData {
   showId: string;
@@ -15,6 +16,8 @@ export interface NextEpisodeCardData {
   episodeNumber: number;
   episodeTitle: string;
   imageUrl?: string | null;
+  /** Show backdrop, else poster. Used when the episode has no still of its own. */
+  fallbackImageUrl?: string | null;
   runtime?: number | null;
   watched: number;
   total: number;
@@ -49,7 +52,7 @@ export function NextEpisodeCard({ data }: { data: NextEpisodeCardData }) {
       <Link href={`/shows/${data.showSlug}`} className="shrink-0 focus-ring rounded-lg">
         <div className="w-24 h-16 rounded-lg overflow-hidden bg-bg-overlay">
           <SafeImage
-            src={data.imageUrl}
+            src={firstImage(data.imageUrl, data.fallbackImageUrl)}
             seed={data.episodeId}
             title={data.episodeTitle}
             kind="backdrop"

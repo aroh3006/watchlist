@@ -13,6 +13,7 @@ import { Section } from "@/components/Section";
 import { WatchDateEditor } from "@/components/WatchDateEditor";
 import { SHOW_STATUS_LABEL, type ShowStatus } from "@/lib/constants";
 import { formatDate } from "@/lib/time";
+import { firstImage } from "@/lib/images";
 
 export default async function ShowDetailPage({ params }: { params: { slug: string } }) {
   const user = await requireUser();
@@ -129,7 +130,7 @@ export default async function ShowDetailPage({ params }: { params: { slug: strin
 
       <div className="px-4 md:px-8 mt-8">
         <h2 className="text-base font-semibold mb-3">Episodes</h2>
-        <EpisodeList showSlug={show.slug} seasons={seasons} />
+        <EpisodeList showSlug={show.slug} seasons={seasons} fallbackImageUrl={firstImage(show.backdropUrl, show.posterUrl)} />
       </div>
 
       {show.cast.length > 0 && (

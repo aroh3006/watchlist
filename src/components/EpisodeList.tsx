@@ -7,6 +7,7 @@ import { CheckCircleIcon } from "./icons";
 import { SafeImage } from "./SafeImage";
 import { WatchDateEditor } from "./WatchDateEditor";
 import { formatDate } from "@/lib/time";
+import { firstImage } from "@/lib/images";
 
 export interface EpisodeRowData {
   id: string;
@@ -26,7 +27,16 @@ export interface SeasonData {
   episodes: EpisodeRowData[];
 }
 
-export function EpisodeList({ showSlug, seasons }: { showSlug: string; seasons: SeasonData[] }) {
+export function EpisodeList({
+  showSlug,
+  seasons,
+  fallbackImageUrl = null,
+}: {
+  showSlug: string;
+  seasons: SeasonData[];
+  /** Shown for an episode with no still of its own: the show backdrop, else its poster. */
+  fallbackImageUrl?: string | null;
+}) {
   const [activeSeason, setActiveSeason] = useState(seasons[0]?.id);
   const router = useRouter();
   const [marking, setMarking] = useState(false);
@@ -103,6 +113,7 @@ export function EpisodeList({ showSlug, seasons }: { showSlug: string; seasons: 
               key={ep.id}
               showSlug={showSlug}
               ep={ep}
+              fallbackImageUrl={fallbackImageUrl}
               previousUnwatchedIds={previousUnwatchedIds}
               justWatchedId={justWatched[ep.id] ?? null}
               onWatched={recordJustWatched}
@@ -117,12 +128,14 @@ export function EpisodeList({ showSlug, seasons }: { showSlug: string; seasons: 
 function EpisodeRow({
   showSlug,
   ep,
+  fallbackImageUrl,
   previousUnwatchedIds,
   justWatchedId,
   onWatched,
 }: {
   showSlug: string;
   ep: EpisodeRowData;
+  fallbackImageUrl: string | null;
   previousUnwatchedIds: string[];
   justWatchedId: string | null;
   onWatched: (pairs: [string, string][]) => void;
@@ -167,7 +180,7 @@ function EpisodeRow({
     <li className="relative flex gap-3 p-3 hover:bg-bg-overlay/60 transition-colors items-center">
       <Link href={`/shows/${showSlug}/episodes/${ep.id}`} className="flex gap-3 flex-1 min-w-0 focus-ring rounded-lg">
         <div className="w-20 h-12 rounded-md overflow-hidden bg-bg-overlay shrink-0">
-          <SafeImage src={ep.imageUrl} seed={ep.id} title={ep.title} kind="backdrop" loading="lazy" className="w-full h-full object-cover" />
+          <SafeImage src={firstImage(ep.imageUrl, fallbackImageUrl)} seed={ep.id} title={ep.title} kind="backdrop" loading="lazy" className="w-full h-full object-cover" />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink truncate">
