@@ -27,12 +27,34 @@ export function resolveTheme(): Theme {
   return getStoredTheme() ?? "light";
 }
 
+// Browser chrome colour per theme (the status bar in an installed app). These
+// match --color-bg in globals.css: light is 243 237 224, dark is 21 23 26.
+// The web manifest stays on the light value, since light is the default.
+export const THEME_COLORS: Record<Theme, string> = {
+  light: "#f3ede0",
+  dark: "#15171a",
+};
+
+/** Points every theme-color meta tag at the active theme, creating one if the page has none. */
+export function applyThemeColorMeta(theme: Theme) {
+  const tags = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+  if (tags.length === 0) {
+    const tag = document.createElement("meta");
+    tag.name = "theme-color";
+    tag.content = THEME_COLORS[theme];
+    document.head.appendChild(tag);
+    return;
+  }
+  tags.forEach((tag) => tag.setAttribute("content", THEME_COLORS[theme]));
+}
+
 export function applyThemeClass(theme: Theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
+  applyThemeColorMeta(theme);
 }
 
 export function setTheme(theme: Theme) {
-  document.documentElement.classList.toggle("dark", theme === "dark");
+  applyThemeClass(theme);
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
@@ -51,7 +73,17 @@ export const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
-    if (stored === "dark") document.documentElement.classList.add("dark");
+    if (stored === "dark") {
+      document.documentElement.classList.add("dark");
+      var tags = document.querySelectorAll('meta[name="theme-color"]');
+      if (tags.length === 0) {
+        var tag = document.createElement("meta");
+        tag.name = "theme-color";
+        document.head.appendChild(tag);
+        tags = [tag];
+      }
+      for (var i = 0; i < tags.length; i++) tags[i].setAttribute("content", ${JSON.stringify(THEME_COLORS.dark)});
+    }
   } catch (e) {}
 })();
 `;

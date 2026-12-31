@@ -3,7 +3,7 @@ import { Space_Mono } from "next/font/google";
 import "./globals.css";
 import SessionProviderClient from "@/components/SessionProviderClient";
 import { ThemeSync } from "@/components/ThemeSync";
-import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { THEME_INIT_SCRIPT, THEME_COLORS } from "@/lib/theme";
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/pwa";
 
 // Helvetica isn't distributable as a web font (no Google Fonts license for
@@ -26,7 +26,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f3ede0",
+  themeColor: THEME_COLORS.light,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

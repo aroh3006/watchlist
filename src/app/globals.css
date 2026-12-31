@@ -114,6 +114,12 @@ html {
   font-size: 118%;
 }
 
+/* The html element paints the canvas behind the body, the overscroll area and
+   the safe-area insets, so it has to follow the theme as well. */
+html {
+  background-color: rgb(var(--color-bg));
+}
+
 body {
   background-color: rgb(var(--color-bg));
   color: rgb(var(--color-ink));
