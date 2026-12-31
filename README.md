@@ -183,6 +183,10 @@ See `.env.example` for the full list with comments: `DATABASE_URL`, `NEXTAUTH_SE
 `NEXTAUTH_URL`, `METADATA_PROVIDER` (`local` | `tmdb`), `METADATA_TMDB_API_KEY`,
 `DEFAULT_TIMEZONE`, `IMPORT_MAX_UPLOAD_BYTES`.
 
+## Install as an app
+
+Open the Profile page and tap Install app (on iPhone, use Share, then Add to Home Screen). There is no service worker, so the app needs a connection and nothing is cached offline.
+
 ## Database
 
 SQLite for local dev via Prisma (`prisma/schema.prisma`, `prisma/dev.db`, gitignored). SQLite

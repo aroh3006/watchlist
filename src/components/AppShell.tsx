@@ -54,7 +54,7 @@ export default function AppShell({ children, username }: { children: ReactNode; 
   }, [pathname]);
 
   return (
-    <div className="h-screen flex bg-bg text-ink overflow-hidden">
+    <div className="h-screen supports-[height:100dvh]:h-dvh flex bg-bg text-ink overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* Fixed rail, 12.75rem. The root font size is 118%, so that is about
           240px. The logo and footer stay put. Only the nav list scrolls, and
           only when the window is too short to fit every item. */}
@@ -106,11 +106,11 @@ export default function AppShell({ children, username }: { children: ReactNode; 
       </aside>
 
       <div ref={scrollRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto">
-        <main className="flex-1 pb-20 md:pb-0">{children}</main>
+        <main className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
       </div>
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-raised/95 backdrop-blur border-t border-border flex items-stretch"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-raised/95 backdrop-blur border-t border-border flex items-stretch pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
         aria-label="Primary"
       >
         {MOBILE_ITEMS.map((item) => {

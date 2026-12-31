@@ -51,7 +51,7 @@ export function AuthHero({
   children: React.ReactNode;
 }) {
   return (
-    <div className="h-screen supports-[height:100dvh]:h-dvh bg-bg relative overflow-hidden flex flex-col">
+    <div className="h-screen supports-[height:100dvh]:h-dvh bg-bg relative overflow-hidden flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <StatusBar windowTitle={windowTitle} />
       <div className="relative flex-1 min-h-0">
         <Wave />

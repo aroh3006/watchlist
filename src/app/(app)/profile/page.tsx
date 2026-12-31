@@ -13,6 +13,7 @@ import { isTotpEnabled } from "@/lib/security/totp";
 import { countPasskeys } from "@/lib/security/passkeys";
 import { recoveryRemaining } from "@/lib/security/recovery";
 import { securitySummary } from "@/lib/security/summary";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 function formatMinutes(min: number): string {
   const h = Math.floor(min / 60);
@@ -134,6 +135,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: { ra
         <a href="/import" className="underline focus-ring rounded">Import data</a> ·{" "}
         <a href="/export" className="underline focus-ring rounded">Export data</a>
       </p>
+
+      <InstallAppButton />
     </div>
   );
 }
