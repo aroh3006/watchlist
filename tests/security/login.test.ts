@@ -42,7 +42,9 @@ describe.skipIf(!TEST_DB_AVAILABLE)("login with a second step (database)", () =>
   it("a wrong password and an unknown account both just return null", async () => {
     const { user } = await createTestUser();
     expect(await authorizeCredentials({ emailOrUsername: user.username, password: "nope nope nope" }, { ip: freshIp() })).toBeNull();
-    expect(await authorizeCredentials({ emailOrUsername: `${uniqueTag()}`, password: "whatever123" }, { ip: freshIp() })).toBeNull();
+    const unknown = uniqueTag();
+    trackLimiterKey(loginAccountKey(unknown));
+    expect(await authorizeCredentials({ emailOrUsername: unknown, password: "whatever123" }, { ip: freshIp() })).toBeNull();
   });
 
   it("with a second factor, the password alone is not enough", async () => {

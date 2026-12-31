@@ -37,7 +37,7 @@ design, and data architecture.
   a first visit with no stored choice, and remembering whatever the user picks after that.
 - **Tests**: Vitest unit tests (CSV parsing, ZIP zip-slip protection, field mapping, streak math,
   timezone date-keying, badge rules, CSV export sanitization) plus integration tests against the
-  real Prisma/SQLite client for watch tracking and idempotency.
+  real Postgres test database for watch tracking and idempotency.
 
 ## Stack
 
@@ -206,11 +206,17 @@ lists, badges, notifications, external IDs, and the full import job/file/row pip
 npm run test
 ```
 
+Database tests run against a Postgres branch, never production. Set `TEST_DATABASE_URL` and
+`TEST_DATABASE_HOST_MARKER` in `.env` (see `.env.example`). The tests refuse to run if the URL is not
+Postgres, looks like production, matches `PROD_DATABASE_URL`, or does not contain the host marker.
+Each test deletes only the rows it created. `SKIP_DB_TESTS=1 npm run test` runs only the tests that
+need no database.
+
 37 tests across CSV parsing (BOM/CRLF/quoted values), ZIP extraction (including a zip-slip
 rejection test built from a maliciously-named entry), CSV field-mapping/synonym recognition,
 timezone-aware date-keying, streak math (including the "watched yesterday, streak still live"
 case), badge rule evaluation, CSV export formula-injection sanitization, and an integration suite
-against the real Prisma/SQLite client verifying that marking a show watched twice doesn't
+against a real Postgres test database verifying that marking a show watched twice doesn't
 duplicate watch events.
 
 ## Known limitations / next steps

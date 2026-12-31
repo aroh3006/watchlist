@@ -39,6 +39,7 @@ export async function createTestUser(password = "correct horse battery") {
     trackLimiterKey(limiterKey(scope, user.id));
   }
   trackLimiterKey(limiterKey("login:acct", user.username));
+  trackLimiterKey(limiterKey("login:acct", user.email));
   return { user, password };
 }
 

@@ -8,6 +8,10 @@ import { newSecret, sha256Hex } from "./tokens";
 
 export const RESET_TTL_MS = 30 * 60 * 1000;
 
+// The reset runs several queries in one interactive transaction. Prisma's
+// default timeout is 5 seconds, which a slow or distant database can pass.
+export const RESET_TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
+
 /**
  * Creates a fresh single-use token and retires any older unused ones for the
  * same user in the same transaction. Returns the raw token. It exists only in
@@ -60,7 +64,7 @@ export async function resetPasswordWithToken(rawToken: string, newPassword: stri
     await tx.passwordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: new Date() } });
     await bumpSessionVersion(row.userId, tx, { passwordChanged: true });
     return { email: row.user.email };
-  });
+  }, RESET_TX_OPTIONS);
 }
 
 /**

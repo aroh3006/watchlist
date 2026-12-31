@@ -4,13 +4,12 @@ import path from "path";
 export default defineConfig({
   test: {
     environment: "node",
-    // Security tests talk to a remote Neon branch, a slow round trip each.
-    testTimeout: 60000,
-    hookTimeout: 60000,
+    // Database tests talk to a remote Neon branch, a slow round trip each.
+    testTimeout: 45000,
+    hookTimeout: 45000,
     include: ["tests/**/*.test.ts"],
-    env: {
-      DATABASE_URL: "file:./dev.db",
-    },
+    // Checks the database URL and pins Prisma to it before each file loads.
+    setupFiles: ["tests/support/setup.ts"],
   },
   resolve: {
     alias: {
