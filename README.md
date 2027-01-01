@@ -16,6 +16,7 @@ design, and data architecture.
 - **Shows / Movies**: library views (Watching/Completed/Paused/Planned/Dropped/Favorites), rich
   detail pages (seasons, episodes, cast, similar titles), episode detail pages with spoiler-gated
   watch history and reactions.
+  Episodes without their own still fall back to the show backdrop, then the poster.
 - **Discover**: search (title, genre, cast, character), genre browsing, trending.
 - **Upcoming**: a day-grouped calendar of upcoming episodes/movies for what you follow.
 - **Statistics**: TV time, movie time, monthly activity chart, genre/network breakdowns, top
@@ -32,7 +33,12 @@ design, and data architecture.
 - **Export**: JSON, single-file CSV, and a ZIP of per-table CSVs, with spreadsheet
   formula-injection protection on every exported cell.
 - **Auth**: email/username + password (NextAuth credentials), per-user data isolation enforced
-  at the query layer.
+  at the query layer. Password reset by email, and a login lockout after repeated failures.
+- **Account security**: its own Security page with change password, an authenticator app (TOTP)
+  with recovery codes, and passkeys behind a feature flag (off unless `PASSKEYS_ENABLED` is set).
+  Sensitive changes ask for a fresh second-step code. See [Security notes](#security-notes).
+- **Installable app**: add it to a phone or desktop from the Profile page (see
+  [Install as an app](#install-as-an-app)).
 - **Light/dark mode**: a manual toggle in the sidebar and on the Profile page, starting light on
   a first visit with no stored choice, and remembering whatever the user picks after that.
 - **Tests**: Vitest unit tests (CSV parsing, ZIP zip-slip protection, field mapping, streak math,
@@ -42,8 +48,8 @@ design, and data architecture.
 ## Stack
 
 - **Next.js 14** (App Router) + **TypeScript**
-- **Prisma** + **SQLite** for local dev (swap `DATABASE_URL` to Postgres for production, the
-  schema avoids native enums specifically so this swap needs no code changes)
+- **Prisma** + **Postgres** (Neon in production). The schema avoids native enums, so status and
+  type columns are plain strings checked against TypeScript types
 - **Tailwind CSS**, an original design system with light and dark themes (no TV Time visual
   assets)
 - **NextAuth** (credentials provider)
@@ -139,7 +145,13 @@ the natural next step before importing very large exports.
   neutralize spreadsheet formula injection (`src/lib/export/csv.ts`).
 - All tracking/list/import/export API routes call `requireUser()` and scope every query by the
   authenticated user's ID. There is no endpoint that accepts a client-supplied user ID.
-- Passwords are hashed with bcrypt; sessions are JWT-based (NextAuth).
+- Passwords are hashed with bcrypt. Sessions are JWT-based (NextAuth) and carry a session
+  version, so changing a password or a security setting signs out older sessions.
+- Authenticator app secrets are encrypted at rest (AES-256-GCM, bound to the user id). Recovery
+  codes are stored only as keyed hashes. Reset tokens are single use and travel in the URL
+  fragment, never in a query string.
+- Login, reset and second-step attempts are rate limited in the database, so limits hold across
+  serverless instances. Unknown accounts get the same responses as real ones.
 - API errors are logged server-side and returned to the client as a generic message. No stack
   traces, secrets, or internal paths are ever sent to the browser.
 
@@ -147,11 +159,13 @@ the natural next step before importing very large exports.
 
 ```bash
 npm install
-cp .env.example .env      # generate a real NEXTAUTH_SECRET, see below
-npm run db:push           # create the local SQLite database from the schema
+cp .env.example .env      # set DATABASE_URL (a Postgres database) and a real NEXTAUTH_SECRET
+npm run db:push           # create the tables from the schema
 npm run db:seed           # original fictional demo catalog + a demo user with real watch history
 npm run dev                # http://localhost:3000
 ```
+
+You need a Postgres database. A free Neon project or a local Postgres both work.
 
 Generate a secret for `.env`:
 
@@ -168,7 +182,7 @@ Demo login after seeding: **demo@watchlist.app** / **watchlist-demo**
 | `npm run dev` | Start the dev server |
 | `npm run build` | Production build |
 | `npm run start` | Run the production build |
-| `npm run db:push` | Sync `prisma/schema.prisma` to the SQLite database (dev) |
+| `npm run db:push` | Sync `prisma/schema.prisma` to the database |
 | `npm run db:migrate` | Create a versioned migration (use once you're past rapid prototyping) |
 | `npm run db:seed` | Seed the original demo catalog + demo user |
 | `npm run db:studio` | Open Prisma Studio to browse the database |
@@ -179,9 +193,15 @@ Demo login after seeding: **demo@watchlist.app** / **watchlist-demo**
 
 ### Environment variables (`.env`)
 
-See `.env.example` for the full list with comments: `DATABASE_URL`, `NEXTAUTH_SECRET`,
-`NEXTAUTH_URL`, `METADATA_PROVIDER` (`local` | `tmdb`), `METADATA_TMDB_API_KEY`,
-`DEFAULT_TIMEZONE`, `IMPORT_MAX_UPLOAD_BYTES`.
+See `.env.example` for the full list with comments:
+
+- **Core**: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `DEFAULT_TIMEZONE`,
+  `IMPORT_MAX_UPLOAD_BYTES`.
+- **Metadata**: `METADATA_PROVIDER` (`local` | `tmdb`), `METADATA_TMDB_API_KEY`.
+- **Account security**: `SECURITY_ENCRYPTION_KEY` (32 random bytes, base64), `EMAIL_PROVIDER`,
+  `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `EMAIL_FROM_NAME` (reset emails print to the server console
+  when `EMAIL_PROVIDER` is empty), `PASSKEYS_ENABLED`, `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`.
+- **Tests**: `TEST_DATABASE_URL`, `TEST_DATABASE_HOST_MARKER` (see [Testing](#testing)).
 
 ## Install as an app
 
@@ -189,11 +209,11 @@ Open the Profile page and tap Install app (on iPhone, use Share, then Add to Hom
 
 ## Database
 
-SQLite for local dev via Prisma (`prisma/schema.prisma`, `prisma/dev.db`, gitignored). SQLite
-has no native enum type, so status/type columns are plain `String` columns validated against TS
-union types in `src/lib/constants.ts` (e.g. `WatchStatus`, `ReactionType`). Switching
-`DATABASE_URL` to Postgres later can promote these back to native Prisma enums without touching
-call sites, since the values are identical. No other code changes needed.
+Postgres via Prisma (`prisma/schema.prisma`). Status and type columns are plain `String` columns
+validated against TS union types in `src/lib/constants.ts` (e.g. `WatchStatus`, `ReactionType`)
+instead of native enums. They could be promoted to Prisma enums later without touching call
+sites, since the values are identical. The deploy runs `prisma db push`, so the schema file is
+the source of truth.
 
 Full schema covers: users/profiles, shows/seasons/episodes, movies, people/characters/cast,
 genres/networks, per-user tracking state (`UserShow`/`UserMovie`), watch events
@@ -212,12 +232,14 @@ Postgres, looks like production, matches `PROD_DATABASE_URL`, or does not contai
 Each test deletes only the rows it created. `SKIP_DB_TESTS=1 npm run test` runs only the tests that
 need no database.
 
-37 tests across CSV parsing (BOM/CRLF/quoted values), ZIP extraction (including a zip-slip
+The suite covers CSV parsing (BOM/CRLF/quoted values), ZIP extraction (including a zip-slip
 rejection test built from a maliciously-named entry), CSV field-mapping/synonym recognition,
 timezone-aware date-keying, streak math (including the "watched yesterday, streak still live"
-case), badge rule evaluation, CSV export formula-injection sanitization, and an integration suite
-against a real Postgres test database verifying that marking a show watched twice doesn't
-duplicate watch events.
+case), badge rule evaluation, CSV export formula-injection sanitization, episode refresh and
+image fallback, theme and install behavior, and the account security flows (login, second step,
+authenticator app, recovery codes, passkeys, password reset). An integration suite runs against
+a real Postgres database and checks, among other things, that marking a show watched twice
+doesn't duplicate watch events.
 
 ## Known limitations / next steps
 
