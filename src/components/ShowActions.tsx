@@ -6,6 +6,7 @@ import { WATCH_STATUSES, WATCH_STATUS_LABEL, type WatchStatus } from "@/lib/cons
 import { StarIcon } from "./icons";
 import { RatingStars } from "./RatingStars";
 import { WatchDateEditor } from "./WatchDateEditor";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export function ShowActions({
   showId,
@@ -144,7 +145,7 @@ export function ShowActions({
                 Cancel
               </button>
               <button
-                onClick={markNotWatched}
+                onClick={(e) => { blurAfterPointerClick(e); markNotWatched(); }}
                 disabled={removing}
                 className="px-3 py-1.5 rounded-lg text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white transition-colors focus-ring"
               >
@@ -156,7 +157,7 @@ export function ShowActions({
       )}
 
       <button
-        onClick={toggleFavorite}
+        onClick={(e) => { blurAfterPointerClick(e); toggleFavorite(); }}
         aria-pressed={favorited}
         aria-label={favorited ? "Remove from favorites" : "Add to favorites"}
         className={`rounded-lg border px-3 py-2 text-sm flex items-center gap-1.5 transition-colors focus-ring ${

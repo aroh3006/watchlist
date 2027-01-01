@@ -1,6 +1,7 @@
 "use client";
 
 import { StarIcon } from "./icons";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 const STAR_COUNT = 5;
 
@@ -50,13 +51,13 @@ export function RatingStars({
               )}
               <button
                 type="button"
-                onClick={() => onChange(starIndex * 2 - 1)}
+                onClick={(e) => { blurAfterPointerClick(e); onChange(starIndex * 2 - 1); }}
                 aria-label={`Rate ${starIndex - 0.5} out of 5 stars`}
                 className="absolute inset-y-0 left-0 w-1/2 focus-ring"
               />
               <button
                 type="button"
-                onClick={() => onChange(starIndex * 2)}
+                onClick={(e) => { blurAfterPointerClick(e); onChange(starIndex * 2); }}
                 aria-label={`Rate ${starIndex} out of 5 stars`}
                 className="absolute inset-y-0 right-0 w-1/2 focus-ring"
               />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { PlusIcon, CheckCircleIcon } from "./icons";
 import { SafeImage } from "./SafeImage";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export function DiscoverCard({
   title,
@@ -43,7 +44,7 @@ export function DiscoverCard({
           <SafeImage src={posterUrl} seed={openHref} title={title} kind="poster" loading="lazy" className="w-full h-full object-cover" />
         </Link>
         <button
-          onClick={add}
+          onClick={(e) => { blurAfterPointerClick(e); add(); }}
           disabled={added || loading}
           aria-label={added ? `${title} added to your library` : `Add ${title} to your library`}
           className="absolute top-1.5 right-1.5 rounded-full bg-black/70 p-1.5 text-white hover:bg-brand-500 transition-colors focus-ring disabled:hover:bg-black/70"

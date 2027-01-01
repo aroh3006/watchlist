@@ -8,6 +8,7 @@ import { SafeImage } from "./SafeImage";
 import { WatchDateEditor } from "./WatchDateEditor";
 import { formatDate } from "@/lib/time";
 import { firstImage } from "@/lib/images";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export interface EpisodeRowData {
   id: string;
@@ -73,7 +74,7 @@ export function EpisodeList({
           {seasons.map((s) => (
             <button
               key={s.id}
-              onClick={() => setActiveSeason(s.id)}
+              onClick={(e) => { blurAfterPointerClick(e); setActiveSeason(s.id); }}
               aria-pressed={s.id === activeSeason}
               className={`shrink-0 px-3 py-1.5 rounded-full text-sm border transition-colors focus-ring ${
                 s.id === (season?.id)
@@ -87,7 +88,7 @@ export function EpisodeList({
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={markSeason}
+            onClick={(e) => { blurAfterPointerClick(e); markSeason(); }}
             disabled={marking}
             className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white transition-colors focus-ring"
           >
@@ -161,8 +162,9 @@ function EpisodeRow({
     });
   }
 
-  async function toggle(e: React.MouseEvent) {
+  async function toggle(e: React.MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
+    blurAfterPointerClick(e);
     if (watched) {
       setWatched(false);
       await fetch(`/api/episodes/${ep.id}/watch`, { method: "DELETE" });

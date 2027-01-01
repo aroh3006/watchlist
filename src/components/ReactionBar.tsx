@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { REACTION_EMOJI, REACTION_TYPES, type ReactionType } from "@/lib/constants";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export function ReactionBar({
   target,
@@ -32,7 +33,7 @@ export function ReactionBar({
       {REACTION_TYPES.map((type) => (
         <button
           key={type}
-          onClick={() => react(type)}
+          onClick={(e) => { blurAfterPointerClick(e); react(type); }}
           aria-pressed={selected === type}
           className={`text-sm px-2.5 py-1.5 rounded-full border transition-colors focus-ring ${
             selected === type ? "border-brand-400 bg-brand-900/30" : "border-border text-ink-muted hover:text-ink"

@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { CheckCircleIcon } from "./icons";
 import { SafeImage } from "./SafeImage";
 import { firstImage } from "@/lib/images";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export interface NextEpisodeCardData {
   showId: string;
@@ -34,8 +35,9 @@ export function NextEpisodeCard({ data }: { data: NextEpisodeCardData }) {
   // applies on mount, permanently disabling the button after one click.
   useEffect(() => setDone(false), [data.episodeId]);
 
-  async function markWatched(e: React.MouseEvent) {
+  async function markWatched(e: React.MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
+    blurAfterPointerClick(e);
     setDone(true);
     const res = await fetch(`/api/episodes/${data.episodeId}/watch`, { method: "POST" });
     if (!res.ok) {

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CheckCircleIcon } from "./icons";
 import { WatchDateEditor } from "./WatchDateEditor";
+import { blurAfterPointerClick } from "@/lib/pointerBlur";
 
 export function EpisodeWatchToggle({
   episodeId,
@@ -59,7 +60,7 @@ export function EpisodeWatchToggle({
   return (
     <div className="flex items-center gap-2 shrink-0">
       <button
-        onClick={toggle}
+        onClick={(e) => { blurAfterPointerClick(e); toggle(); }}
         disabled={busy}
         aria-pressed={watched}
         className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors focus-ring disabled:opacity-60 ${
@@ -71,7 +72,7 @@ export function EpisodeWatchToggle({
       </button>
       {watched && justWatchedIds && <WatchDateEditor kind="episode" watchIds={justWatchedIds} />}
       {watched && (
-        <button onClick={rewatch} className="text-xs text-ink-muted hover:text-ink focus-ring rounded px-2 py-1">
+        <button onClick={(e) => { blurAfterPointerClick(e); rewatch(); }} className="text-xs text-ink-muted hover:text-ink focus-ring rounded px-2 py-1">
           + Rewatch{rewatchCount > 1 ? ` (${rewatchCount})` : ""}
         </button>
       )}
